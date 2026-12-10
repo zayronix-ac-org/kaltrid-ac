@@ -38,6 +38,7 @@ export default function SalariesPage() {
   const [formAmount, setFormAmount] = useState('10000')
   const [formEmployeeId, setFormEmployeeId] = useState('')
   const [formEmployeeName, setFormEmployeeName] = useState('')
+  const [formAccountHolder, setFormAccountHolder] = useState('none')
 
   // Modal employee selection states
   const [employeeSearch, setEmployeeSearch] = useState('')
@@ -203,6 +204,7 @@ export default function SalariesPage() {
         month_year: formData.get('month') + '-01',
         payment_status: 'Pending', // Always create as Pending first to allow API to process payment securely
         payment_date: formData.get('payment_date') as string || null,
+        account_holder: formAccountHolder !== 'none' ? formAccountHolder : null,
       }
 
       const { data, error } = await supabase
@@ -222,6 +224,8 @@ export default function SalariesPage() {
         setFormEmail('')
         setFormRole('')
         setFormAmount('10000')
+        setFormAccountHolder('none')
+        invalidateCache('accounts')
         
         // If user selected Paid, process the payment immediately via our API
         if (statusInput === 'Paid') {
@@ -449,6 +453,20 @@ export default function SalariesPage() {
                     <SelectContent>
                       <SelectItem value="Pending">Pending</SelectItem>
                       <SelectItem value="Paid">Paid</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="account_holder">Deduct From Account (Optional)</Label>
+                  <Select name="account_holder" value={formAccountHolder} onValueChange={(val) => val && setFormAccountHolder(val)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="None (Don't deduct)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None (Don&apos;t deduct)</SelectItem>
+                      <SelectItem value="Rashid">Rashid</SelectItem>
+                      <SelectItem value="Siyad">Siyad</SelectItem>
+                      <SelectItem value="Company">Company</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

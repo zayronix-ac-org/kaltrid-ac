@@ -24,6 +24,7 @@ export default function ExpensesPage() {
   const [projects, setProjects] = useState<any[]>(() => getCached('projects_short') || [])
   const [loading, setLoading] = useState(() => !hasCached('expenses'))
   const [expenseType, setExpenseType] = useState<'office' | 'project'>('office')
+  const [accountHolder, setAccountHolder] = useState<string>('none')
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'project' | 'office' | 'recurring'>('all')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
@@ -118,6 +119,7 @@ export default function ExpensesPage() {
         amount: Number(formData.get('amount')),
         expense_date: formData.get('date') as string,
         payment_method: chosenMethod,
+        account_holder: accountHolder !== 'none' ? accountHolder : null,
         notes: formData.get('notes') as string,
         is_recurring: formData.get('is_recurring') === 'on',
       }
@@ -147,8 +149,10 @@ export default function ExpensesPage() {
         invalidateCache('dashboard')
         invalidateCache('projects')
         invalidateCache('reports')
+        invalidateCache('accounts')
         setIsDialogOpen(false)
         setExpenseCategory('')
+        setAccountHolder('none')
         toast.success('Expense recorded successfully')
       }
     } catch (err: any) {
@@ -243,6 +247,7 @@ export default function ExpensesPage() {
       invalidateCache('dashboard')
       invalidateCache('projects')
       invalidateCache('reports')
+      invalidateCache('accounts')
       toast.success('Expense deleted successfully')
     }
   }
@@ -343,6 +348,20 @@ export default function ExpensesPage() {
                       <SelectItem value="Card">Card</SelectItem>
                       <SelectItem value="Cash">Cash</SelectItem>
                       <SelectItem value="Other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="account_holder">Deduct From Account (Optional)</Label>
+                  <Select name="account_holder" value={accountHolder} onValueChange={(val) => val && setAccountHolder(val)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="None (Don't deduct)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None (Don&apos;t deduct)</SelectItem>
+                      <SelectItem value="Rashid">Rashid</SelectItem>
+                      <SelectItem value="Siyad">Siyad</SelectItem>
+                      <SelectItem value="Company">Company</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

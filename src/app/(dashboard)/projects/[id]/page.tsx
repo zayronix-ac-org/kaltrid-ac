@@ -33,6 +33,8 @@ export default function ProjectDetailsPage() {
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
   const [isExpenseDialogOpen, setIsExpenseDialogOpen] = useState(false)
   const [expenseCategory, setExpenseCategory] = useState("Project")
+  const [paymentAccountHolder, setPaymentAccountHolder] = useState('')
+  const [expenseAccountHolder, setExpenseAccountHolder] = useState('none')
   const [isSubmittingModal, setIsSubmittingModal] = useState(false)
   const submittingRef = useRef(false)
 
@@ -313,6 +315,11 @@ export default function ProjectDetailsPage() {
       const chosenMethod = (formData.get('method') as string) || 'Bank Transfer'
       const paymentType = (formData.get('type') as string) || 'Partial'
 
+      if (!paymentAccountHolder) {
+        toast.error('Please select who holds this payment (Rashid, Siyad, or Company)')
+        return
+      }
+
       const newPayment: any = {
         project_id: id,
         invoice_id: invoice_id,
@@ -320,6 +327,7 @@ export default function ProjectDetailsPage() {
         payment_date: formData.get('date') as string,
         payment_type: paymentType,
         payment_method: chosenMethod,
+        account_holder: paymentAccountHolder,
         transaction_reference: formData.get('transaction_reference') as string || null,
         notes: formData.get('notes') as string || null,
       }
@@ -342,7 +350,9 @@ export default function ProjectDetailsPage() {
         invalidateCache('dashboard')
         invalidateCache('projects')
         invalidateCache('reports')
+        invalidateCache('accounts')
         setIsPaymentDialogOpen(false)
+        setPaymentAccountHolder('')
         toast.success('Payment recorded successfully')
         fetchProjectDetails() // Refresh to update project and invoice calculations
       }
@@ -373,9 +383,10 @@ export default function ProjectDetailsPage() {
         project_id: id,
         category,
         amount: Number(formData.get('amount')),
-        expense_date: formData.get('date') as string,
+        expense_date: (formData.get('date') || formData.get('expense_date')) as string,
         payment_method: chosenMethod,
-        notes: formData.get('notes') as string,
+        account_holder: expenseAccountHolder !== 'none' ? expenseAccountHolder : null,
+        notes: ((formData.get('notes') || formData.get('description')) as string) || null,
         is_recurring: false,
       }
 
@@ -396,7 +407,9 @@ export default function ProjectDetailsPage() {
         invalidateCache('dashboard')
         invalidateCache('projects')
         invalidateCache('reports')
+        invalidateCache('accounts')
         setIsExpenseDialogOpen(false)
+        setExpenseAccountHolder('none')
         toast.success('Expense recorded successfully')
       }
     } catch (err: any) {
@@ -783,6 +796,18 @@ export default function ProjectDetailsPage() {
                       </div>
 
                       <div className="grid gap-2">
+                        <Label htmlFor="payment_account_holder">Held By / Account <span className="text-destructive">*</span></Label>
+                        <Select name="account_holder" required value={paymentAccountHolder} onValueChange={(val) => val && setPaymentAccountHolder(val)}>
+                          <SelectTrigger><SelectValue placeholder="Select account holder" /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Rashid">Rashid</SelectItem>
+                            <SelectItem value="Siyad">Siyad</SelectItem>
+                            <SelectItem value="Company">Company</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="grid gap-2">
                         <Label htmlFor="invoice_id">Associated Invoice (Optional)</Label>
                         <Select name="invoice_id" defaultValue="none">
                           <SelectTrigger><SelectValue placeholder="No Invoice" /></SelectTrigger>
@@ -844,8 +869,15 @@ export default function ProjectDetailsPage() {
                     <TableRow key={payment.id}>
                       <TableCell className="font-medium text-xs whitespace-nowrap">{payment.payment_date}</TableCell>
                       <TableCell>
-                        <div className="flex flex-col text-xs">
-                          <span className="font-medium text-foreground">{payment.payment_method === 'Bank' ? 'Bank Transfer' : payment.payment_method}</span>
+                        <div className="flex flex-col text-xs gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium text-foreground">{payment.payment_method === 'Bank' ? 'Bank Transfer' : payment.payment_method}</span>
+                            {payment.account_holder && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 font-medium border-white/15 bg-white/[0.04]">
+                                {payment.account_holder}
+                              </Badge>
+                            )}
+                          </div>
                           <span className="text-muted-foreground">
                             {payment.invoices?.invoice_number ? `Inv: ${payment.invoices.invoice_number}` : 'No Invoice'}
                           </span>
@@ -909,6 +941,18 @@ export default function ProjectDetailsPage() {
                       </div>
                     </div>
                     <div className="grid gap-2">
+                      <Label htmlFor="expense_account_holder">Deduct From Account (Optional)</Label>
+                      <Select name="account_holder" value={expenseAccountHolder} onValueChange={(val) => val && setExpenseAccountHolder(val)}>
+                        <SelectTrigger><SelectValue placeholder="None (Don't deduct)" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">None (Don&apos;t deduct)</SelectItem>
+                          <SelectItem value="Rashid">Rashid</SelectItem>
+                          <SelectItem value="Siyad">Siyad</SelectItem>
+                          <SelectItem value="Company">Company</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
                       <Label htmlFor="description">Description</Label>
                       <Input id="description" name="description" required placeholder="e.g. Domain purchase or UI kit" />
                     </div>
@@ -949,9 +993,16 @@ export default function ProjectDetailsPage() {
                     <TableRow key={expense.id}>
                       <TableCell className="font-medium text-xs whitespace-nowrap">{expense.expense_date}</TableCell>
                       <TableCell>
-                        <div className="flex flex-col text-xs">
+                        <div className="flex flex-col text-xs gap-0.5">
                           <span className="font-medium text-foreground">{expense.notes || expense.description || 'No notes'}</span>
-                          <span className="text-muted-foreground">{expense.category}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-muted-foreground">{expense.category}</span>
+                            {expense.account_holder && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 font-medium border-white/15 bg-white/[0.04]">
+                                {expense.account_holder}
+                              </Badge>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell className="text-right font-bold text-rose-600">₹{Number(expense.amount).toLocaleString()}</TableCell>

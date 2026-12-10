@@ -26,6 +26,7 @@ export default function PaymentsPage() {
   const [projects, setProjects] = useState<any[]>(() => getCached('payments_projects') || [])
   const [invoices, setInvoices] = useState<any[]>(() => getCached('payments_invoices') || [])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [accountHolder, setAccountHolder] = useState<string>('')
   const [loading, setLoading] = useState(() => !hasCached('payments_all'))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
@@ -95,6 +96,7 @@ export default function PaymentsPage() {
       if (error) throw error
 
       setPayments(prev => prev.filter(p => p.id !== paymentToDelete.id))
+      invalidateCache('accounts')
       toast.success('Payment transaction deleted successfully')
       setIsDeleteDialogOpen(false)
       setPaymentToDelete(null)
@@ -156,6 +158,11 @@ export default function PaymentsPage() {
       const chosenMethod = (formData.get('method') as string) || 'Bank Transfer'
       const paymentType = (formData.get('type') as string) || 'Partial'
 
+      if (!accountHolder) {
+        toast.error('Please select who holds this payment (Rashid, Siyad, or Company)')
+        return
+      }
+
       const newPayment: any = {
         project_id: formData.get('project') as string,
         invoice_id: invoice_id,
@@ -163,6 +170,7 @@ export default function PaymentsPage() {
         payment_date: formData.get('date') as string,
         payment_type: paymentType,
         payment_method: chosenMethod,
+        account_holder: accountHolder,
         transaction_reference: formData.get('transaction_reference') as string || null,
         notes: formData.get('notes') as string || null,
       }
@@ -192,7 +200,10 @@ export default function PaymentsPage() {
         invalidateCache('dashboard')
         invalidateCache('projects')
         invalidateCache('reports')
+        invalidateCache('accounts')
         setIsDialogOpen(false)
+        setSelectedProjectId('')
+        setAccountHolder('')
         toast.success('Payment recorded successfully')
       }
     } catch (err: any) {
@@ -277,6 +288,20 @@ export default function PaymentsPage() {
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="account_holder">Held By / Account <span className="text-destructive">*</span></Label>
+                  <Select name="account_holder" required value={accountHolder} onValueChange={(val) => val && setAccountHolder(val)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select account holder" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Rashid">Rashid</SelectItem>
+                      <SelectItem value="Siyad">Siyad</SelectItem>
+                      <SelectItem value="Company">Company</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="grid gap-2">
@@ -486,8 +511,15 @@ export default function PaymentsPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-xs">
-                        <div className="flex flex-col">
-                          <span className="font-medium">{payment.payment_method === 'Bank' ? 'Bank Transfer' : payment.payment_method}</span>
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium">{payment.payment_method === 'Bank' ? 'Bank Transfer' : payment.payment_method}</span>
+                            {payment.account_holder && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 font-medium border-white/15 bg-white/[0.04]">
+                                {payment.account_holder}
+                              </Badge>
+                            )}
+                          </div>
                           {payment.payment_type && (
                             <span className="text-[10px] text-muted-foreground">{payment.payment_type}</span>
                           )}

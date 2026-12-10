@@ -13,7 +13,8 @@ import {
   FileText,
   LogOut,
   UserPlus,
-  User
+  User,
+  Wallet
 } from 'lucide-react'
 import Image from 'next/image'
 
@@ -28,6 +29,7 @@ const allNavItems = [
   { name: 'Invoices', href: '/invoices', icon: FileText },
   { name: 'Payments', href: '/payments', icon: CreditCard },
   { name: 'Expenses', href: '/expenses', icon: Receipt },
+  { name: 'Accounts', href: '/accounts', icon: Wallet },
   { name: 'Reports', href: '/reports', icon: LineChart },
   { name: 'Employees', href: '/employees', icon: UserPlus, adminOnly: true },
   { name: 'Salaries', href: '/salaries', icon: Banknote, adminOnly: true },
