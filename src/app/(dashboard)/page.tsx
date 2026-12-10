@@ -2,12 +2,12 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Banknote, CreditCard, Receipt, Wallet, TrendingUp, TrendingDown, FolderKanban, Loader2, Eye } from 'lucide-react'
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { format, startOfWeek, startOfMonth, startOfYear, parseISO } from 'date-fns'
+import { format, startOfWeek, startOfMonth, startOfYear, parseISO, subMonths, subDays } from 'date-fns'
 import { useAuth } from '@/lib/auth-context'
 import { getCached, setCached, hasCached } from '@/lib/data-cache'
 
@@ -116,7 +116,21 @@ export default function DashboardPage() {
     expenses.forEach(e => addToMap(e.expense_date, 'expenses', Number(e.amount)))
     salaries.forEach(s => addToMap(s.month_year, 'expenses', Number(s.amount)))
 
-    return Array.from(map.values()).sort((a, b) => a.timestamp - b.timestamp)
+    const sorted = Array.from(map.values()).sort((a, b) => a.timestamp - b.timestamp)
+
+    // When only 1 period exists (e.g. first month), prepend the prior period at 0 so the area curve draws cleanly
+    if (sorted.length === 1) {
+      const onlyDate = new Date(sorted[0].timestamp)
+      const prevDate = (timeframe === 'year' || timeframe === 'all') ? subMonths(onlyDate, 1) : subDays(onlyDate, 1)
+      sorted.unshift({
+        name: format(prevDate, formatStr),
+        received: 0,
+        expenses: 0,
+        timestamp: prevDate.getTime(),
+      })
+    }
+
+    return sorted
   }, [payments, expenses, salaries, timeframe, startDate])
 
   const recentActivity = useMemo(() => {
@@ -252,22 +266,44 @@ export default function DashboardPage() {
                     <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                       <defs>
                         <linearGradient id="colorReceived" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="var(--color-primary)" stopOpacity={0.3}/>
-                          <stop offset="95%" stopColor="var(--color-primary)" stopOpacity={0}/>
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.35}/>
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
                         </linearGradient>
                         <linearGradient id="colorExpenses" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="var(--color-destructive)" stopOpacity={0.3}/>
-                          <stop offset="95%" stopColor="var(--color-destructive)" stopOpacity={0}/>
+                          <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
                         </linearGradient>
                       </defs>
-                      <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `₹${value}`} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#222226" vertical={false} />
+                      <XAxis dataKey="name" stroke="#71717a" fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis stroke="#71717a" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `₹${value}`} />
                       <Tooltip 
-                        contentStyle={{ backgroundColor: 'var(--color-card)', borderColor: 'var(--color-border)', borderRadius: '8px' }}
-                        itemStyle={{ color: 'var(--color-foreground)' }}
+                        contentStyle={{ backgroundColor: '#121215', borderColor: '#27272a', borderRadius: '8px' }}
+                        itemStyle={{ color: '#f4f4f5' }}
+                        formatter={(value: any) => `₹${Number(value).toLocaleString()}`}
                       />
-                      <Area type="monotone" dataKey="received" stroke="var(--color-primary)" fillOpacity={1} fill="url(#colorReceived)" />
-                      <Area type="monotone" dataKey="expenses" stroke="var(--color-destructive)" fillOpacity={1} fill="url(#colorExpenses)" />
+                      <Area
+                        type="monotone"
+                        dataKey="received"
+                        name="Received"
+                        stroke="#10b981"
+                        strokeWidth={2.5}
+                        dot={{ r: 4, fill: '#10b981', strokeWidth: 0 }}
+                        activeDot={{ r: 6, fill: '#10b981', stroke: '#070708', strokeWidth: 2 }}
+                        fillOpacity={1}
+                        fill="url(#colorReceived)"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="expenses"
+                        name="Expenses"
+                        stroke="#ef4444"
+                        strokeWidth={2.5}
+                        dot={{ r: 4, fill: '#ef4444', strokeWidth: 0 }}
+                        activeDot={{ r: 6, fill: '#ef4444', stroke: '#070708', strokeWidth: 2 }}
+                        fillOpacity={1}
+                        fill="url(#colorExpenses)"
+                      />
                     </AreaChart>
                   </ResponsiveContainer>
                 ) : (
